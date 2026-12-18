@@ -2,19 +2,19 @@
 
 export const NOTTI = [
   {
-    titolo: 'Prima notte', sotto: 'Tamiyo ha sparso le crocchette.', crocchette: 26, inGiardino: 4, secondi: 210,
+    titolo: 'Prima notte', sotto: 'Tamiyo ha sparso le crocchette.', crocchette: 26, inGiardino: 4, secondi: 300,
     prima: 20, ogni: [20, 28], pazienza: 38, bisogno: null, scatolette: false, eliVelocita: 92, vista: 4.5, udito: 0,
-    ansia: 0.6, buio: [74, 84, 138], torcia: 128,
+    ansia: 0.5, buio: [74, 84, 138], torcia: 128,
   },
   {
-    titolo: 'Seconda notte', sotto: 'È più buio. E la cena era pesante.', crocchette: 34, inGiardino: 6, secondi: 220,
-    prima: 14, ogni: [14, 21], pazienza: 32, bisogno: [62, 88], scatolette: true, eliVelocita: 102, vista: 5.2, udito: 2,
-    ansia: 0.85, buio: [50, 58, 108], torcia: 116,
+    titolo: 'Seconda notte', sotto: 'È più buio. E la cena era pesante.', crocchette: 32, inGiardino: 5, secondi: 380,
+    prima: 16, ogni: [20, 29], pazienza: 36, bisogno: [95, 130], scatolette: true, eliVelocita: 102, vista: 5.2, udito: 2,
+    ansia: 0.6, buio: [50, 58, 108], torcia: 116,
   },
   {
-    titolo: 'Ultima notte', sotto: 'Luna piena. Nessuno dorme più.', crocchette: 42, inGiardino: 8, secondi: 225,
-    prima: 9, ogni: [10, 16], pazienza: 27, bisogno: [50, 74], scatolette: true, eliVelocita: 114, vista: 5.8, udito: 2.6,
-    ansia: 1, buio: [88, 102, 158], torcia: 124,
+    titolo: 'Ultima notte', sotto: 'Luna piena. Nessuno dorme più.', crocchette: 38, inGiardino: 6, secondi: 390,
+    prima: 11, ogni: [16, 24], pazienza: 32, bisogno: [80, 110], scatolette: true, eliVelocita: 114, vista: 5.8, udito: 2.6,
+    ansia: 0.72, buio: [88, 102, 158], torcia: 124,
   },
 ];
 
