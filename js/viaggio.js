@@ -151,7 +151,7 @@ export class Viaggio {
     const c = this.d.c;
     c.font = `700 ${grande}px Fredoka, sans-serif`;
     const larga = c.measureText(testo).width / 2 + grande * 0.5;
-    const X = Math.max(larga, Math.min(this.d.w - larga, x));
+    const bordo = larga + grande * 0.45, X = Math.max(bordo, Math.min(this.d.w - bordo, x));
     c.beginPath(); c.roundRect(X - larga, y - grande * 0.95, larga * 2, grande * 1.6, grande * 0.6);
     c.lineWidth = grande * 0.32; c.strokeStyle = '#1a0f30'; c.stroke();
     c.lineWidth = grande * 0.13; c.strokeStyle = colore; c.stroke();
