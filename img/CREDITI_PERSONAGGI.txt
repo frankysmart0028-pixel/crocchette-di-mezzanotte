@@ -1,0 +1,66 @@
+PERSONAGGI DI CROCCHETTE DI MEZZANOTTE
+======================================
+
+Ale ed Eli (ale_walk.png, eli_walk.png) sono montati con i pezzi del progetto
+"Universal LPC Spritesheet Character Generator" (Liberated Pixel Cup):
+https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator
+
+Pezzi usati, ricolorati con le palette del progetto:
+- Body Color
+- Human Male
+- Human Female
+- Happy
+- Thick Eyebrows
+- Thin Eyebrows
+- Long messy
+- Medium Beard
+- Pixie
+- TShirt
+- Pants
+- Basic Shoes
+
+Autori dei disegni (grazie a tutti loro):
+  Benjamin K. Smith (BenCreating), Durrani, Eliza Wyatt (ElizaWy), ElizaWy, Evert, JaidynReiman, Joe White, Johannes Sjölund (wulax), Mandi Paugh, Manuel Riecke (MrBeast), Matthew Krohn (makrohn), MuffinElZangano, Nila122, Pierre Vigier (pvigier), Sander Frenken (castelonia), Stephen Challener (Redshrike), TheraHedwig, bluecarrot16, dalonedrau, kheftel
+
+Licenze dei disegni (a scelta, secondo i pezzi): CC-BY 3.0, CC-BY-SA 3.0, GPL 2.0, GPL 3.0, OGA-BY 3.0
+Chi usa o ridistribuisce questi disegni deve citare gli autori e mantenere la
+stessa licenza ("share-alike"). Per un gioco regalato in privato basta questo file.
+
+Fonti originali:
+  http://opengameart.org/content/lpc-clothing-updates
+  https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing
+  https://github.com/ElizaWy/LPC/tree/main/Characters/Hair
+  https://github.com/ElizaWy/LPC/tree/main/Characters/Head
+  https://gitlab.com/vagabondgame/lpc-characters
+  https://opengameart.org/content/
+  https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+  https://opengameart.org/content/lpc-7-womens-shirts
+  https://opengameart.org/content/lpc-barbarian-sprite-base
+  https://opengameart.org/content/lpc-be-seated
+  https://opengameart.org/content/lpc-character-bases
+  https://opengameart.org/content/lpc-child-standing-template
+  https://opengameart.org/content/lpc-children-walk-animation
+  https://opengameart.org/content/lpc-expanded-hair
+  https://opengameart.org/content/lpc-expanded-pants
+  https://opengameart.org/content/lpc-expanded-simple-shirts
+  https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+  https://opengameart.org/content/lpc-expanded-socks-shoes
+  https://opengameart.org/content/lpc-hair
+  https://opengameart.org/content/lpc-jump-expanded
+  https://opengameart.org/content/lpc-ladies
+  https://opengameart.org/content/lpc-male-jumping-animation-by-durrani
+  https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+  https://opengameart.org/content/lpc-muscular-hurt-animation
+  https://opengameart.org/content/lpc-muscular-swing-animation
+  https://opengameart.org/content/lpc-pregnancy-bases-maternity-wear
+  https://opengameart.org/content/lpc-revised-character-basics
+  https://opengameart.org/content/lpc-runcycle-and-diagonal-walkcycle
+  https://opengameart.org/content/lpc-runcycle-for-male-muscular-and-pregnant-character-bases-with-modular-heads
+  https://opengameart.org/content/lpc-teen-unisex-base-clothes
+  https://opengameart.org/content/puck-overland
+  https://opengameart.org/content/ulpc-expanded-expressions
+
+Tamiyo (gatto_walk.png) e' disegnata da zero per questo gioco.
+
+Le pose da seduto di Ale (ale_sit_pantaloni.png, ale_sit_nudo.png) sono fatte con gli stessi
+pezzi e gli stessi autori (animazione "sit" del progetto Universal LPC Spritesheet Character Generator).

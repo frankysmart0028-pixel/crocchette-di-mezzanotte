@@ -1,0 +1,4 @@
+Personaggi: Liberated Pixel Cup (CC-BY-SA 3.0 / GPL 3.0), vedi immagini/personaggi/CREDITI_PERSONAGGI.txt
+Mobili: Kenney, Roguelike Indoor (CC0). Suoni veri (passi, porta, miagolii, acqua): vedi suoni/CREDITI_SUONI.txt (CC0)
+Carattere: Fredoka, SIL Open Font License (font/LICENZA_OFL_Fredoka.txt)
+Musica ed effetti: originali, creati da strumenti/crea_audio_telefono.py
