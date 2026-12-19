@@ -74,7 +74,9 @@ button:focus-visible { outline: 3px solid var(--azzurro); outline-offset: 3px; }
 #azione svg { position: absolute; inset: -4px; transform: rotate(-90deg); }
 #azione circle { fill: none; stroke: #1a0f3033; stroke-width: 7; }
 #azione #anello { stroke: #fffaf0; stroke-dasharray: 100; stroke-dashoffset: 100; stroke-linecap: round; }
-#azione.crocchino { background: var(--giallo); }
+#azione.crocchino, #azione.accendi { background: var(--giallo); }
+#azione.spegni { background: #8fdcff; }
+.piccolo.natale[aria-pressed="true"] { background: #b3343f; color: #fffaf0; }
 @keyframes spunta { from { transform: scale(0); } }
 @keyframes pulsa { to { transform: scale(1.06); } }
 

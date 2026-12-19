@@ -8,6 +8,7 @@ import { Suono } from './suono.js';
 import { Comandi } from './comandi.js';
 import { Schermo, stelle } from './schermo.js';
 import { Viaggio } from './viaggio.js';
+import { periodoNatalizio } from './natale.js';
 
 const $ = (id) => document.getElementById(id);
 const FILE = { casa: 'casa.png', mobili: 'mobili.png', ale: 'ale.png', eli: 'eli.png', gatto: 'gatto.png', seduto: 'seduto.png', oggetti: 'oggetti.png',
@@ -21,7 +22,7 @@ const salvato = (() => {
   try { s = JSON.parse(localStorage.getItem(CHIAVE) ?? '{}') ?? {}; } catch { /* vuoto o rovinato: si riparte da zero */ }
   const numero = (v, massimo) => (Number.isFinite(v) ? Math.max(0, Math.min(massimo, Math.floor(v))) : 0);
   const tre = (v, massimo) => [0, 1, 2].map((i) => numero(Array.isArray(v) ? v[i] : 0, massimo));
-  return { aperta: numero(s.aperta, 2), stelle: tre(s.stelle, 3), punti: tre(s.punti, 1e7), record: numero(s.record, 1e8), muto: s.muto === true, consigli: Array.isArray(s.consigli) ? s.consigli.map(String) : [] };
+  return { aperta: numero(s.aperta, 2), stelle: tre(s.stelle, 3), punti: tre(s.punti, 1e7), record: numero(s.record, 1e8), muto: s.muto === true, natale: typeof s.natale === 'boolean' ? s.natale : null, consigli: Array.isArray(s.consigli) ? s.consigli.map(String) : [] };
 })();
 const salva = () => { try { localStorage.setItem(CHIAVE, JSON.stringify(salvato)); } catch { /* navigazione privata */ } };
 
@@ -60,9 +61,11 @@ function pagina(html) {
 
 const VOLTI = '<div class="volti"><img src="img/faccia_ale.webp" alt="Ale"><img src="img/faccia_tamiyo.webp" alt="Tamiyo" id="tamiyo"><img src="img/faccia_eli.webp" alt="Eli"></div>';
 
+const aNatale = () => salvato.natale ?? periodoNatalizio();
+
 function titolo() {
   stato = 'titolo';
-  partita = new Partita(0);
+  partita = new Partita(0, { natale: aNatale() });
   disegno.stanzeAccese = {};
   schermo.mostra(false);
   suono.suonaBrano('ninnananna');
@@ -70,7 +73,7 @@ function titolo() {
   pagina(`${VOLTI}<h1>Non ero calcolato!..<span>Bei tempi!</span></h1>
     <button class="grande" data-notte="${n}">${salvato.aperta ? 'Continua' : 'Gioca'}<small>${NOTTI[n].titolo}</small></button>
     <div class="notti">${NOTTI.map((x, i) => `<button data-notte="${i}" ${i > salvato.aperta ? 'disabled' : ''}>${x.titolo}${stelle(salvato.stelle[i])}</button>`).join('')}</div>
-    <div class="fila"><button class="piccolo" data-fai="muto">${salvato.muto ? 'Accendi il suono' : 'Spegni il suono'}</button></div>
+    <div class="fila"><button class="piccolo natale" data-fai="natale" aria-pressed="${aNatale()}">Versione natalizia: ${aNatale() ? 'sì' : 'no'}</button><button class="piccolo" data-fai="muto">${salvato.muto ? 'Accendi il suono' : 'Spegni il suono'}</button></div>
     ${salvato.record ? `<p>Record ${salvato.record}</p>` : ''}`);
 }
 
@@ -128,7 +131,7 @@ function finale() {
   comandi.attivi = false;
   suono.suonaBrano('ninnananna');
   const totale = salvato.punti.reduce((a, b) => a + b, 0), frase = FINALE[Math.floor(Math.random() * FINALE.length)];
-  pagina(`${VOLTI}<h2>Buonanotte!</h2><p style="font-size:27px;font-weight:700">Ti amo, tutto qua!</p><p>${frase}</p>
+  pagina(`${VOLTI}<h2>${partita.natale ? 'Buonanotte e buon Natale!' : 'Buonanotte!'}</h2><p style="font-size:27px;font-weight:700">Ti amo, tutto qua!</p><p>${frase}</p>
     <div class="conto"><div class="totale" style="border:0;margin:0;padding:0">Punti<b>${totale}</b></div></div>
     <button class="grande" data-fai="titolo">Ancora una notte</button>`);
   finale.miao = 1.2;
@@ -159,7 +162,7 @@ async function cambia(fai) {
 function inizia(i) {
   pagina('');
   if (i === 0) salvato.punti = [0, 0, 0];             // una nuova storia: il totale riparte
-  partita = new Partita(i);
+  partita = new Partita(i, { natale: aNatale() });
   effetti.svuota();
   volanti.length = 0;
   disegno.fumetti.svuota();
@@ -224,7 +227,7 @@ const vicino = (x, y) => Math.max(0.15, 1 - Math.hypot(x - partita.ale.x, y - pa
 const REAZIONI = {
   passo(e) {
     suono.passo(e.pavimento, e.piano);
-    if (!e.piano) effetti.polvere(e.x, e.y, e.pavimento === 'erba' ? 'rgba(170,220,140,.5)' : undefined);
+    if (!e.piano) effetti.polvere(e.x, e.y, e.pavimento === 'erba' ? (partita.natale ? 'rgba(240,246,255,.8)' : 'rgba(170,220,140,.5)') : undefined);
     if (!e.piano && partita.notte.udito) effetti.onda(e.x, e.y, 24, 'rgba(255,255,255,.3)');
   },
   porta(e) { suono.suona('porta', { volume: e.piano ? 0.2 : 0.6 }); },
@@ -267,6 +270,26 @@ const REAZIONI = {
   chiede() { suono.suona('richiesta', { tono: 3 }); },
   chiama() { const e = partita.eli.piedi(); suono.suona('richiesta', { volume: 0.5 * vicino(e.x, e.y), tono: 7, pan: lato(e.x) }); },
   crampo() { suono.suona('crampo'); effetti.scossa(0.22); effetti.goccia(partita.ale.x, partita.ale.y - 46); },
+  luci(e) {
+    suono.suona('interruttore');
+    if (e.accese) suono.suona('stanza', { volume: 0.6, dopo: 0.1 });
+    effetti.luccichio(e.x, e.y - 16, e.accese ? '#ffe9a8' : '#8f9ad0', e.accese ? 14 : 6);
+    navigator.vibrate?.(12);
+  },
+  zampata(e) {
+    disegno.festa?.colpo(e, t);
+    const v = vicino(e.x, e.y);
+    if (v > 0.2) suono.suona('croc', { volume: 0.4 * v, tono: 9, varia: 2, pan: lato(e.x) });
+    effetti.luccichio(e.x, e.y - 8, '#fff0b8', 3, 40);
+  },
+  strizzone() {
+    suono.suona('crampo', { tono: -3 });
+    suono.suona('crampo', { tono: 1, dopo: 0.45 });
+    suono.faiSpazio(0.8, 0.45);
+    effetti.scossa(0.4);
+    for (const dx of [-10, 0, 10]) effetti.goccia(partita.ale.x + dx, partita.ale.y - 44);
+    navigator.vibrate?.([40, 60, 40]);
+  },
   sforzo(e) { suono.suona('sforzo'); effetti.goccia(e.x - 8, e.y - 10); effetti.goccia(e.x + 8, e.y - 10); },
   seduta() { suono.suona('tocco'); },
   sciacquone() { suono.suona('acqua'); },
@@ -366,6 +389,7 @@ function collega() {
     if (b.dataset.notte) { if (stato === 'pausa') suono.pausa(false); cambia(() => inizia(Number(b.dataset.notte))); }
     if (b.dataset.fai === 'riprendi') riprendi();
     if (b.dataset.fai === 'titolo') { suono.pausa(false); cambia(titolo); }
+    if (b.dataset.fai === 'natale') { salvato.natale = !aNatale(); salva(); titolo(); $('menu').querySelector('.natale')?.focus({ preventScroll: true }); }
     if (b.dataset.fai === 'muto') { salvato.muto = !salvato.muto; salva(); suono.cambiaMuto(salvato.muto); b.textContent = salvato.muto ? 'Accendi il suono' : 'Spegni il suono'; }
   });
   $('pausa').addEventListener('click', pausa);

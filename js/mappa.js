@@ -2,7 +2,7 @@
 import dati from './dati_casa.js';
 
 export const T = 32;
-const SOLIDI = new Set('#wqHZTASKNVFPBWYUXDMIp');
+const SOLIDI = new Set('#wqHZTASKNVFPBWYUXDMIp*');
 const MURI = new Set('#wqH');
 export const DIREZIONI = [[0, -1], [0, 1], [-1, 0], [1, 0]];
 

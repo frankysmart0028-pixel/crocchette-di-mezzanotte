@@ -59,13 +59,19 @@ function triangolo(c, x, y, angolo, r, colore) {
   c.restore();
 }
 
+function lampadina(c, x, y, colore) {
+  c.fillStyle = '#2a1a44'; c.fillRect(x - 3, y - 9, 6, 5);
+  c.beginPath(); c.ellipse(x, y + 2, 5.5, 7.5, 0, 0, 6.29); c.fill();
+  c.fillStyle = colore; c.beginPath(); c.ellipse(x, y + 2, 4, 6, 0, 0, 6.29); c.fill();
+}
+
 // in vista: una freccetta che rimbalza sopra. Fuori: un bollo sul bordo dello schermo, con l'icona di cosa c'e' di la'.
 export function freccia(d, i, p, t, vista, colore) {
-  const c = d.c, alto = vista.y0 + d.margini.alto / d.zoom, basso = vista.y1 - d.margini.basso / d.zoom;
+  const c = d.c, schede = d.vh > d.vw ? p.richieste.length * 54 : 0, alto = vista.y0 + (d.margini.alto + schede) / d.zoom, basso = vista.y1 - d.margini.basso / d.zoom;
   const dentro = i.x > vista.x0 + 14 && i.x < vista.x1 - 14 && i.y > alto && i.y < basso;
   if (dentro) {
     if (i.tipo === 'crocchetta' && Math.hypot(i.x - p.ale.x, i.y - p.ale.y) < 60) return;
-    const su = { eli: 62, gatto: 42, letto: 34 }[i.tipo] ?? 24;
+    const su = i.su ?? { eli: 62, gatto: 42, letto: 34 }[i.tipo] ?? 24;
     if (i.tipo === 'eli' || i.tipo === 'gatto' ? d.fumetti.parla(i.tipo) : false) return;
     triangolo(c, i.x, i.y - su - Math.abs(Math.sin(t * 5)) * 6, Math.PI / 2, 7, colore);
     return;
@@ -86,6 +92,7 @@ export function freccia(d, i, p, t, vista, colore) {
     c.imageSmoothingEnabled = false;
   } else if (i.tipo === 'crocchetta') c.drawImage(d.img.crocca, x - 10, y - 8, 20, 16);
   else if (i.tipo === 'scatoletta') d.icona(1, x, y, 22);
+  else if (i.tipo === 'luci') lampadina(c, x, y, colore);
   else if (i.tipo === 'oggetto') d.icona(2 + i.oggetto, x, y, 22);
   else {
     c.fillStyle = '#2a1a44';

@@ -2,12 +2,13 @@
 import dati from './dati_casa.js';
 import { T, STANZE, centro } from './mappa.js';
 import { Fumetti, freccia } from './segnali.js';
+import { Luminarie } from './luminarie.js';
 
 const B = dati.casa.bordo * T;                  // il bosco attorno alla casa
 const LARGA = 24 * T, ALTA = 17 * T;
 const RIGHE = { '0,-1': 0, '-1,0': 1, '0,1': 2, '1,0': 3 };
 const LUCE = 5;                                 // la mappa delle luci e' 5 volte piu' piccola: sfuma da sola ed e' leggera
-const TIPI_FRECCIA = { oggetto: '#ffe066', eli: '#ff8ac0', gatto: '#ffb25c', bagno: '#8fdcff', letto: '#ffe066', scatoletta: '#8fdcff', crocchetta: '#e8c39a' };
+const TIPI_FRECCIA = { oggetto: '#ffe066', eli: '#ff8ac0', gatto: '#ffb25c', bagno: '#8fdcff', letto: '#ffe066', luci: '#7dffb0', scatoletta: '#8fdcff', crocchetta: '#e8c39a' };
 
 const tela = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
@@ -72,6 +73,8 @@ export class Disegno {
 
   mondo(p, t, dt, effetti) {
     const c = this.c, k = this.k, s = effetti.spostamento();
+    this.festa = p.natale ? (this.luminarie ??= new Luminarie(this, B)) : null;
+    this.festa?.aggiorna(p, dt);
     this.ox = Math.round(this.w / 2 - (this.cx + s.x) * k);
     this.oy = Math.round(this.h / 2 - (this.cy + s.y) * k);
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -81,7 +84,8 @@ export class Disegno {
     c.setTransform(k, 0, 0, k, this.ox, this.oy);
     const x0 = Math.max(-B, Math.floor(-this.ox / k)), y0 = Math.max(-B, Math.floor(-this.oy / k));
     const w = Math.min(LARGA + B - x0, Math.ceil(this.vw) + 2), h = Math.min(ALTA + B - y0, Math.ceil(this.vh) + 2);
-    c.drawImage(this.img.casa, x0 + B, y0 + B, w, h, x0, y0, w, h);
+    c.drawImage(this.festa?.casa ?? this.img.casa, x0 + B, y0 + B, w, h, x0, y0, w, h);
+    this.festa?.aTerra(p, t);
     this.aTerra(p, t);
     this.corpi(p, t);
     this.illumina(p, t, dt);
@@ -127,12 +131,14 @@ export class Disegno {
     for (const [piede, n, x, y] of dati.casa.mobili) {
       const [sx, sy, w, h] = dati.casa.pezzi[n];
       if (x + w < -this.ox / this.k - 4 || x > this.vw - this.ox / this.k + 4) continue;
-      lista.push([piede, () => c.drawImage(this.img.mobili, sx, sy, w, h, x, y, w, h)]);
+      lista.push([piede, () => c.drawImage(this.festa?.mobili ?? this.img.mobili, sx, sy, w, h, x, y, w, h)]);
     }
+    if (this.festa) lista.push(...this.festa.corpi(p));
     const eli = p.eli.piedi(), gatto = p.gatto.piedi();
     if (!p.nascondiAle) lista.push([p.seduta ? p.ale.y + 14 : p.ale.y, () => this.ale(p, t)]);
     lista.push([eli.y, () => this.persona('eli', this.img.eli, p.eli, eli)]);
-    lista.push([gatto.y - 2, () => this.gatto(p.gatto, gatto)]);
+    const gioca = p.natale?.gioco?.t > 0;
+    lista.push([gatto.y + (gioca ? 6 : -2), () => (gioca ? this.festa.gatto(p.gatto, p.natale, gatto.x, gatto.y, dati.personaggi.gatto, 1, dati.personaggi.piede.gatto) : this.gatto(p.gatto, gatto))]);
     lista.sort((a, b) => a[0] - b[0]).forEach((v) => v[1]());
   }
 
@@ -150,7 +156,14 @@ export class Disegno {
       return;
     }
     const tremito = p.affanno > 0.55 ? Math.sin(t * 46) * (p.affanno - 0.5) * 1.8 : 0;
-    this.persona('ale', this.img.ale, a, { x: a.x + tremito, y: a.y });
+    if (p.crampo > 0) {                                             // piegato in due dal mal di pancia
+      const giu = Math.min(1, p.crampo * 4) * (p.crampo > 0.8 ? 0.26 : 0.1);
+      c.save();
+      c.translate(a.x + Math.sin(t * 50) * 0.9, a.y);
+      c.scale(1 + giu * 0.5, 1 - giu);
+      this.persona('ale', this.img.ale, a, { x: 0, y: 0 });
+      c.restore();
+    } else this.persona('ale', this.img.ale, a, { x: a.x + tremito, y: a.y });
     if (p.mano) this.icona(p.mano === 'scatoletta' ? 1 : 2 + p.mano.oggetto, a.x, a.y - 56 + Math.sin(t * 5) * 1.5, 22);
   }
 
@@ -204,6 +217,7 @@ export class Disegno {
       l.fillRect(r[0] * T, (r[1] - 1) * T, (r[2] - r[0] + 1) * T, (r[3] - r[1] + 2) * T);
     }
     for (const [x, y, r] of dati.casa.luci) this.macchia(x, y, r * 1.25 * (1 + Math.sin(t * 9 + x) * 0.03), '#ffb45e', 0.75);
+    this.festa?.illumina(p, t);
     this.torcia(p, t);
     const eli = p.eli.piedi(), gatto = p.gatto.piedi();
     this.macchia(eli.x, eli.y - 18, 62, '#ff9cc4', 0.6);
@@ -251,14 +265,15 @@ export class Disegno {
       c.drawImage(this.tinta('#ffcf80'), m.x - 15, m.y - 17, 30, 30);
     }
     for (const [x, y, r] of dati.casa.luci) { c.globalAlpha = 0.16 + 0.03 * Math.sin(t * 11 + y); c.drawImage(this.tinta('#ff9a3c'), x - r * 0.7, y - r * 0.9, r * 1.4, r * 1.4); }
-    for (const f of this.lucciole) {
+    for (const f of this.festa ? [] : this.lucciole) {
       const x = f.x + Math.sin(t * 0.5 + f.a) * 22, y = f.y + Math.cos(t * 0.63 + f.a * 2) * 14;
       c.globalAlpha = Math.max(0, Math.sin(t * 1.7 + f.a * 3)) * 0.9;
       c.drawImage(this.tinta('#d8ff7a'), x - 6, y - 6, 12, 12);
     }
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
-    this.occhi(p, t);
+    this.festa?.brilla(p, t);
+    if (!(p.natale?.gioco?.t > 0)) this.occhi(p, t);
   }
 
   // nel buio si vedono solo gli occhi di Tamiyo

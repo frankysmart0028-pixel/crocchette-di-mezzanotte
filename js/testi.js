@@ -2,18 +2,18 @@
 
 export const NOTTI = [
   {
-    titolo: 'Prima notte', sotto: 'Tamiyo ha sparso le crocchette.', crocchette: 26, inGiardino: 4, secondi: 300,
-    prima: 20, ogni: [20, 28], pazienza: 38, bisogno: null, scatolette: false, eliVelocita: 92, vista: 4.5, udito: 0,
+    titolo: 'Prima notte', sotto: 'Tamiyo ha sparso le crocchette.', crocchette: 26, inGiardino: 4, secondi: 320,
+    prima: 20, ogni: [20, 28], pazienza: 38, strizzoni: { primo: [28, 45], ogni: [85, 115] }, scatolette: false, eliVelocita: 92, vista: 4.5, udito: 0,
     ansia: 0.5, buio: [74, 84, 138], torcia: 128,
   },
   {
-    titolo: 'Seconda notte', sotto: 'È più buio. E la cena era pesante.', crocchette: 32, inGiardino: 5, secondi: 380,
-    prima: 16, ogni: [20, 29], pazienza: 36, bisogno: [95, 130], scatolette: true, eliVelocita: 102, vista: 5.2, udito: 2,
+    titolo: 'Seconda notte', sotto: 'È più buio. E la cena era pesante.', crocchette: 32, inGiardino: 5, secondi: 390,
+    prima: 16, ogni: [20, 29], pazienza: 36, strizzoni: { primo: [26, 42], ogni: [78, 105] }, scatolette: true, eliVelocita: 102, vista: 5.2, udito: 2,
     ansia: 0.6, buio: [50, 58, 108], torcia: 116,
   },
   {
-    titolo: 'Ultima notte', sotto: 'Luna piena. Nessuno dorme più.', crocchette: 38, inGiardino: 6, secondi: 390,
-    prima: 11, ogni: [16, 24], pazienza: 32, bisogno: [80, 110], scatolette: true, eliVelocita: 114, vista: 5.8, udito: 2.6,
+    titolo: 'Ultima notte', sotto: 'Luna piena. Nessuno dorme più.', crocchette: 38, inGiardino: 6, secondi: 410,
+    prima: 11, ogni: [16, 24], pazienza: 32, strizzoni: { primo: [22, 38], ogni: [72, 98] }, scatolette: true, eliVelocita: 114, vista: 5.8, udito: 2.6,
     ansia: 0.72, buio: [88, 102, 158], torcia: 124,
   },
 ];
@@ -31,6 +31,7 @@ export const RICHIESTE = {
   scatoletta: { chi: 'gatto', bolla: 'MIAAAO!', scheda: 'Vuole la scatoletta (in giardino)' },
   attenzioni: { chi: 'eli', bolla: 'Ale?', scheda: 'Vuole un abbraccio' },
   aiuto: { chi: 'eli', bolla: 'Mi aiuti?', scheda: 'Vuole una mano' },
+  luci: { chi: 'eli', bolla: 'Ale, le luci!', scheda: 'Luci di Natale' },
 };
 
 export const BOLLE = {
@@ -42,6 +43,7 @@ export const BOLLE = {
   gattoOffesa: ['Pfff.', 'Hmpf!'],
   aleAffanno: ['Non ce la faccio!', 'Troppe cose!'],
   alePancia: ['Uhhh...', 'Il bagno!', 'Ngh...'],
+  aleStrizzone: ['Che strizzone!', 'Oddio, la pancia!', 'Non ora, pancia!'],
   aleSollievo: ['Ahhh!', 'Che sollievo!'],
   aleVisto: ['Glup!'],
 };
@@ -54,6 +56,7 @@ export const CONSIGLI = {
   crocchino: { tocco: 'Tocca il pulsante per darle un crocchino', tasti: 'Premi SPAZIO per darle un crocchino' },
   tieni: { tocco: 'Tieni premuto il pulsante', tasti: 'Tieni premuto SPAZIO' },
   aiuto: { tocco: 'Segui la freccia gialla', tasti: 'Segui la freccia gialla' },
+  luci: { tocco: 'Vai alla freccia verde e tocca il pulsante', tasti: 'Vai alla freccia verde e premi SPAZIO' },
   bagno: { tocco: 'Segui la freccia azzurra: bagno!', tasti: 'Segui la freccia azzurra: bagno!' },
   letto: { tocco: 'Finite! Corri al letto!', tasti: 'Finite! Corri al letto!' },
   primaBagno: { tocco: 'Prima il bagno, poi il letto', tasti: 'Prima il bagno, poi il letto' },

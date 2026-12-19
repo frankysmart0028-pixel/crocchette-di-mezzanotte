@@ -3,18 +3,24 @@
 import { Mappa, T, DIREZIONI, centro, distanza } from './mappa.js';
 import { NOTTI, OGGETTI, RICHIESTE, BOLLE } from './testi.js';
 import { Ale, Camminatore } from './personaggi.js';
+import { Natale, mappaConAlbero } from './natale.js';
 
 const CORSA = 150, PUNTA_DI_PIEDI = 74, VELOCITA_GATTO = 92;
 const RAGGIO_RACCOLTA = 25, TEMPO_COMBO = 2.6, TASCA_MAX = 9;
 const SEDUTA = 2.8, TENUTA = 1.7;
+const SCAPPA = 0.6;                  // da qui in su Ale deve andare in bagno
+const CRAMPO = 0.8, STRIZZONE = 1.4; // secondi: oltre CRAMPO resta piegato sul posto, sotto cammina a fatica
+const DA_STRIZZONE_A_LIMITE = 28;
+const REGALO = 40;                   // secondi in piu' a Natale: ci sono anche le luci da accendere e spegnere
 const CACCIA = { crocchini: 12, coccole: 11, scatoletta: 32 };
 
 export class Partita {
-  constructor(indice, { caso = Math.random } = {}) {
+  constructor(indice, { caso = Math.random, natale = false } = {}) {
     this.caso = caso;
     this.indice = indice;
-    this.notte = NOTTI[indice];
+    this.notte = natale ? { ...NOTTI[indice], secondi: NOTTI[indice].secondi + REGALO } : NOTTI[indice];
     this.mappa = new Mappa();
+    if (natale) this.mappa = new Mappa(mappaConAlbero(this.mappa.righe));
     this.eventi = [];
     this.tempo = 0;
     this.resto = this.notte.secondi;
@@ -26,7 +32,6 @@ export class Partita {
     this.comboMassimo = 0;
     this.affanno = 0.05;
     this.pancia = 0;
-    this.panciaVel = 0;
     this.crampoTra = 5;
     this.crampo = 0;
     this.seduta = null;
@@ -48,9 +53,9 @@ export class Partita {
     this.gatto = new Camminatore(this.mappa, this.mappa.partenze.G, VELOCITA_GATTO);
     this.gatto.caccia = 0;
     this.gatto.riposo = 6;
+    this.natale = natale ? new Natale(this) : null;
     this.spargi();
-    if (this.notte.bisogno) this.pancia = this.tra(0.05, 0.2);
-    this.nuovoBisogno();
+    this.prossimoStrizzone(this.notte.strizzoni.primo);
   }
 
   // ------------------------------------------------------------------ aiutanti
@@ -167,7 +172,9 @@ export class Partita {
     if (this.seduta) this.aggiornaSeduta(dt);
     else if (this.bloccato) this.ale.ferma();
     else this.muoviAle(dt, vx, vy);
+    const luce = azioneNuova ? this.azionePossibile()?.interruttore : null;
     if (azioneNuova && this.bloccato === 'crocchini') this.daiCrocchino();
+    if (luce) this.natale.premi(luce);
     this.aggiornaTenute(dt, azione, azioneNuova);
     this.aggiornaEli(dt);
     this.aggiornaGatto(dt);
@@ -182,7 +189,7 @@ export class Partita {
     this.ale.piano = forza > 0 && forza < 0.6;
     this.crampo = Math.max(0, this.crampo - dt);
     const stanchezza = 1 - 0.14 * Math.max(0, (this.affanno - 0.5) / 0.5);
-    const velocita = (this.ale.piano ? PUNTA_DI_PIEDI : CORSA) * stanchezza * (this.crampo > 0 ? 0.4 : 1);
+    const velocita = (this.ale.piano ? PUNTA_DI_PIEDI : CORSA) * stanchezza * (this.crampo > CRAMPO ? 0 : this.crampo > 0 ? 0.4 : 1);
     const prima = this.mappa.carattere(this.ale.cella());
     if (this.ale.muovi(dt, vx, vy, velocita)) {
       this.evento('passo', { pavimento: this.mappa.pavimento(this.ale.cella()), piano: this.ale.piano, x: this.ale.x, y: this.ale.y });
@@ -191,22 +198,37 @@ export class Partita {
   }
 
   // ------------------------------------------------------------------ pancia e bagno
-  nuovoBisogno() {
-    this.panciaVel = this.notte.bisogno ? 1 / this.tra(...this.notte.bisogno) : 0;
+  prossimoStrizzone(tra) {
+    this.attesaStrizzone = this.tra(...tra);
+    this.strizzoneTra = this.attesaStrizzone;
+  }
+
+  // arriva di colpo: Ale si piega in due e da li' deve correre in bagno
+  strizzone() {
+    this.pancia = SCAPPA + 0.1;
+    this.crampo = STRIZZONE;
+    this.crampoTra = this.tra(6, 9);
+    this.evento('strizzone');
+    this.bolla('ale', this.scegli(BOLLE.aleStrizzone), 2.2);
+    this.consiglio('bagno');
   }
 
   aggiornaPancia(dt) {
-    if (!this.panciaVel || this.seduta) return;
-    const prima = this.pancia;
-    this.pancia = Math.min(1, this.pancia + this.panciaVel * dt * (this.richieste.length ? 0.6 : 1));
-    if (this.pancia < 0.6) return;
-    if (prima < 0.6) this.consiglio('bagno');
+    if (this.seduta) return;
+    if (this.pancia < SCAPPA) {
+      if (!this.crocchette.length) return;                              // sta andando a letto: lo si lascia in pace
+      this.strizzoneTra -= dt * (this.richieste.length ? 0.6 : 1);
+      this.pancia = 0.5 * Math.min(1, 1 - this.strizzoneTra / this.attesaStrizzone);
+      if (this.strizzoneTra <= 0 && !this.bloccato) this.strizzone();
+      return;
+    }
+    this.pancia = Math.min(1, this.pancia + (dt * 0.3) / DA_STRIZZONE_A_LIMITE);
     const wc = centro(this.mappa.water);
     if (Math.hypot(this.ale.x - wc.x, this.ale.y - 8 - wc.y) < 38 && !this.bloccato) { this.siediti(wc); return; }
     this.crampoTra -= dt;
     if (this.crampoTra <= 0) {
       this.crampoTra = this.pancia < 1 ? this.tra(7, 10) : this.tra(3.5, 5);
-      this.crampo = 0.8;
+      this.crampo = CRAMPO;
       this.evento('crampo');
       this.bolla('ale', this.scegli(BOLLE.alePancia), 1.3);
     }
@@ -233,7 +255,8 @@ export class Partita {
     this.ale.y = uscita.y + 6;
     this.pancia = 0;
     this.crampoTra = 5;
-    this.nuovoBisogno();
+    this.crampo = 0;
+    this.prossimoStrizzone(this.notte.strizzoni.ogni);
     this.punti += 60;
     this.affanno = Math.max(0, this.affanno - 0.15);
     this.evento('sollievo', { x: this.ale.x, y: this.ale.y - 30, valore: 60 });
@@ -245,21 +268,28 @@ export class Partita {
     let scelto = tipo;
     if (!scelto) {
       const scelte = [];
-      if (!this.richiestaDi('gatto') && this.gatto.caccia <= 0) {
+      if (!this.richiestaDi('gatto') && this.gatto.caccia <= 0 && !this.natale?.gioco) {
         scelte.push('crocchini', 'crocchini', 'coccole', 'coccole');
         if (this.notte.scatolette && this.scatolette.length && !this.mano) scelte.push('scatoletta', 'scatoletta');
       }
-      if (!this.richiestaDi('eli') && this.eli.attesa <= 0) scelte.push('attenzioni', 'aiuto', 'aiuto');
+      if (!this.richiestaDi('eli') && this.eli.attesa <= 0) scelte.push(...this.cosaChiedeEli());
       if (!scelte.length) return null;
       scelto = this.scegli(scelte);
     }
     const chi = RICHIESTE[scelto].chi;
     const r = { tipo: scelto, chi, pazienza: this.notte.pazienza, massima: this.notte.pazienza, attiva: chi === 'gatto', progresso: 0 };
+    if (scelto === 'luci') this.natale.prepara(r);
     this.richieste.push(r);
     if (chi === 'eli' && this.eli.modo !== 'chiede') this.eliArriva();
     this.evento('richiesta', { chi, richiesta: scelto });
     this.bolla(chi, RICHIESTE[scelto].bolla, 2.4);
     return r;
+  }
+
+  // a Natale la prima cosa che chiede sono le luci, poi si alternano
+  cosaChiedeEli() {
+    if (!this.natale) return ['attenzioni', 'aiuto', 'aiuto'];
+    return this.natale.chieste ? ['attenzioni', 'aiuto', 'aiuto', 'luci', 'luci'] : ['luci'];
   }
 
   aggiornaRichieste(dt) {
@@ -270,7 +300,7 @@ export class Partita {
       if (this.indice > 0 || !this.richieste.length) this.nuovaRichiesta();
     }
     for (const r of [...this.richieste]) {
-      r.pazienza -= dt * (r.attiva && !this.seduta ? 1 : 0.4);
+      r.pazienza -= dt * (r.attiva && this.pancia < SCAPPA ? 1 : 0.4);
       if (r.pazienza <= 0) this.fallita(r);
       if (this.finita) return;
     }
@@ -329,7 +359,7 @@ export class Partita {
         return { tipo: r.tipo, testo: r.tipo === 'coccole' ? 'Coccole' : 'Abbraccio', progresso: r.progresso, richiesta: r, tieni: true };
       }
     }
-    return null;
+    return this.natale?.azione() ?? null;
   }
 
   // si tiene premuto, oppure si tocca piu' volte: vanno bene tutti e due
@@ -473,7 +503,7 @@ export class Partita {
   }
 
   eliChiede() {
-    const r = this.richiestaDi('eli') ?? this.nuovaRichiesta(this.scegli(['attenzioni', 'aiuto']));
+    const r = this.richiestaDi('eli') ?? this.nuovaRichiesta(this.scegli(this.cosaChiedeEli()));
     r.attiva = true;
     r.pazienza = r.massima;
     this.eli.modo = 'chiede';
@@ -486,6 +516,9 @@ export class Partita {
       r.posto = centro(this.scegli(libere));
       this.bolla('eli', `${OGGETTI[r.oggetto][1]}?`, 2.6);
       this.consiglio('aiuto');
+    } else if (r.tipo === 'luci') {
+      this.bolla('eli', `${r.accendere ? 'Accendi' : 'Spegni'} ${r.circuito === 'albero' ? "l'albero" : 'le luci'}?`, 2.6);
+      this.consiglio('luci');
     } else {
       this.bolla('eli', 'Un abbraccio?', 2.6);
       this.consiglio('tieni');
@@ -514,6 +547,7 @@ export class Partita {
       if (this.sbloccoTra <= 0) { this.bloccato = null; k.riposo = 5; }
       return;
     }
+    if (this.natale?.aggiornaGatto(dt, k)) return;
     const r = this.richiestaDi('gatto');
     const vuole = r && k.caccia <= 0;
     if (k.caccia <= 0) k.meta = this.cellaAle();
@@ -543,7 +577,10 @@ export class Partita {
   indicazioni() {
     const lista = [];
     const rEli = this.richiestaDi('eli'), rGatto = this.richiestaDi('gatto');
-    if (rEli?.attiva) {
+    if (rEli?.circuito) {
+      const i = this.natale.vicino(rEli.circuito);
+      lista.push({ tipo: 'luci', x: i.x, y: i.y, su: i.su });
+    } else if (rEli?.attiva) {
       if (rEli.posto) lista.push({ tipo: 'oggetto', oggetto: rEli.oggetto, ...rEli.posto });
       else lista.push({ tipo: 'eli', ...this.eli.piedi() });
     }
@@ -552,7 +589,7 @@ export class Partita {
       const s = [...this.scatolette].sort((a, b) => distanza(this.ale, a) - distanza(this.ale, b))[0];
       lista.push({ tipo: 'scatoletta', x: s.x, y: s.y });
     } else if (rGatto?.tipo === 'coccole') lista.push({ tipo: 'gatto', ...this.gatto.piedi() });
-    if (this.pancia >= 0.6 && !this.seduta) lista.push({ tipo: 'bagno', ...centro(this.mappa.water) });
+    if (this.pancia >= SCAPPA && !this.seduta) lista.push({ tipo: 'bagno', ...centro(this.mappa.water) });
     if (!this.crocchette.length) lista.push({ tipo: 'letto', ...centro(this.mappa.partenze.L) });
     else if (!lista.length && this.senzaRaccolta > 4) lista.push({ tipo: 'crocchetta', ...this.crocchettaVicina() });
     return lista;

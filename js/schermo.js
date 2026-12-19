@@ -29,8 +29,8 @@ export class Schermo {
     this.coda = [];
     this.consiglioResta = 0;
     $('consiglio').classList.remove('su');
+    $('azione').hidden = true;
     $('di').textContent = `/${partita.totale}`;
-    $('m-pancia').style.display = partita.notte.bisogno ? '' : 'none';
     $('lune').innerHTML = LUNA.repeat(3);
   }
 
@@ -47,7 +47,7 @@ export class Schermo {
     this.se('fretta', p.resto < 30, (v) => $('notte').classList.toggle('fretta', v));
     this.se('lune', p.lune, (v) => [...$('lune').children].forEach((s, i) => s.classList.toggle('persa', i >= v)));
     this.barra('m-affanno', p.affanno, 0.72);
-    this.barra('m-pancia', p.pancia, 0.85);
+    this.barra('m-pancia', p.pancia, 0.6);
     this.aggiornaSchede(p);
     this.aggiornaConsigli(dt, tocco);
     this.tempoPiantina = (this.tempoPiantina ?? 0) - dt;
@@ -75,6 +75,7 @@ export class Schermo {
   }
 
   testoScheda(r, p) {
+    if (r.circuito) return `${r.accendere ? 'Accendi' : 'Spegni'} ${r.circuito === 'albero' ? "l'albero di Natale" : 'le luci in giardino'}`;
     if (r.tipo !== 'aiuto' || r.oggetto === undefined) return RICHIESTE[r.tipo].scheda;
     const nome = OGGETTI[r.oggetto][0];
     return p.mano?.oggetto === r.oggetto ? `Portale ${nome}` : `Vuole ${nome}`;
