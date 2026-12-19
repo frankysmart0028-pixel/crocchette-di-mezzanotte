@@ -1,5 +1,6 @@
 // Tra una notte e l'altra: Ale sorvola Firenze in aereo (con capriola) o scappa in Vespa sul Lungarno con Eli dietro.
 import dati from './dati_casa.js';
+import { SCARPA, corpo, mani, posa, scarpa } from './appesa.js';
 
 const { aereo, aereo_gatto: aereoGatto, scooter, elisa_corre: corsa } = dati.mezzi;
 
@@ -151,7 +152,7 @@ export class Viaggio {
       const k = (t - parte - q) / VITA_HA;
       if (k <= 0 || k >= 1) return;
       const p = this.posizione(parte + q, w, h, u), s = k < 0.18 ? k / 0.18 * 1.15 : 1.15 - Math.min(0.15, k - 0.18);
-const via = (118 + k * 78 + (i % 3) * 12) * u, sparso = (((i * 47) % 90) - 45 - k * 40) * u;      // sempre dalla parte della testa, anche a testa in giu'
+      const via = (118 + k * 78 + (i % 3) * 12) * u, sparso = (((i * 47) % 90) - 45 - k * 40) * u;      // sempre dalla parte della testa, anche a testa in giu'
       const x = p.x + Math.sin(p.a) * via + Math.cos(p.a) * sparso, y = p.y - Math.cos(p.a) * via + Math.sin(p.a) * sparso;
       c.save();
       c.translate(Math.max(34 * u, Math.min(w - 34 * u, x)), y);
@@ -287,18 +288,19 @@ const via = (118 + k * 78 + (i % 3) * 12) * u, sparso = (((i * 47) % 90) - 45 - 
 
   // entra da sinistra, capriola all'indietro, ed esce: il muso segue sempre la traiettoria
   posizione(t, w, h, u) {
-    const base = h * 0.56, R = Math.min(108 * u, h * 0.17), inizio = GIRO.inizio, giro = GIRO.dura, entra = w * 0.46 + 190 * u;
+    const appesa = this.tipo === 'aereo_gatto';                                           // con Eli sotto ci vuole piu' spazio
+    const base = h * (appesa ? 0.5 : 0.56), R = Math.min((appesa ? 78 : 108) * u, h * (appesa ? 0.1 : 0.17)), inizio = GIRO.inizio, giro = GIRO.dura, entra = w * 0.46 + 190 * u;
     if (t < inizio) { const k = t / inizio; return { x: -190 * u + entra * (1 - (1 - k) ** 1.5), y: base + Math.sin(t * 3) * 7 * u, a: Math.sin(t * 2) * 0.04 }; }
     if (t < inizio + giro) {
       const k = (t - inizio) / giro, e = k - Math.sin(k * 6.283) * 0.04, g = e * 6.283;
-      return { x: w * 0.46 + Math.sin(g) * R * 0.8, y: base - (1 - Math.cos(g)) * R, a: -g };
+      return { x: w * 0.46 + Math.sin(g) * R * (appesa ? 0.1 : 0.8), y: base - (1 - Math.cos(g)) * R, a: -g };
     }
     const k = (t - inizio - giro) / 2.2;
     return { x: w * 0.46 + (w * 0.56 + 260 * u) * k ** 1.8, y: base - k * k * 90 * u, a: -k * 0.16 };
   }
 
   volo(c, w, h, u, t) {
-    const p = this.posizione(t, w, h, u), s = 0.54 * u, con = this.tipo === 'aereo_gatto';
+    const p = this.posizione(t, w, h, u), con = this.tipo === 'aereo_gatto', s = (con ? 0.44 : 0.54) * u;
     for (let k = 1; k < 13; k++) {                                                        // scia che disegna la "e" della capriola
       const q = this.posizione(Math.max(0, t - k * 0.085), w, h, u);
       c.globalAlpha = 0.5 * (1 - k / 13);
@@ -323,9 +325,37 @@ const via = (118 + k * 78 + (i % 3) * 12) * u, sparso = (((i * 47) % 90) - 45 - 
     this.alone(c, p.x, p.y, 130 * u, '#ffd9a0', 0.28);
     const ride = this.calma ? 0 : this.sobbalzo(t);
     p.y -= ride * 5 * u;
+    const eli = con ? posa(t, GIRO.inizio + GIRO.dura, this.calma) : null;
+    const sullAereo = (disegna) => { c.save(); c.translate(p.x, p.y); c.rotate(p.a); c.scale(s, s); disegna(); c.restore(); };
+    if (eli) sullAereo(() => corpo(c, this.d.img.faccia_eli, eli, t));
     this.fotogramma(con ? this.d.img.aereo_gatto : this.d.img.aereo, con ? aereoGatto : aereo, 15, p.x, p.y, s, p.a);
+    if (eli) { sullAereo(() => mani(c)); this.scarpaPersa(c, w, h, u, t, s); }
     this.risate(c, w, h, u, t);
+    if (eli) this.gridaEli(p, eli, s, u, t);
     return p;
+  }
+
+  // dal sistema dell'aereo allo schermo
+  fuori(p, [x, y], s) {
+    return [p.x + (x * Math.cos(p.a) - y * Math.sin(p.a)) * s, p.y + (x * Math.sin(p.a) + y * Math.cos(p.a)) * s];
+  }
+
+  // una scarpa vola via nella capriola e cade su Firenze
+  scarpaPersa(c, w, h, u, t, s) {
+    const k = t - SCARPA.parte;
+    if (k < 0 || k > SCARPA.dura) return;
+    const [x, y] = this.fuori(this.posizione(SCARPA.parte, w, h, u), posa(SCARPA.parte, GIRO.inizio + GIRO.dura, this.calma).gambe[0].piede, s);
+    c.save();
+    c.translate(x - k * 70 * u, y + (-150 * k + 330 * k * k) * u); c.scale(s, s);
+    scarpa(c, 0, 0, k * 7);
+    c.restore();
+  }
+
+  gridaEli(p, eli, s, u, t) {
+    const testo = t > 0.9 && t < GIRO.inizio ? 'ALEEE!' : t > 4.1 && t < 5.9 ? 'NON ERO CALCOLATA!' : null;
+    if (!testo) return;
+    const [x, y] = this.fuori(p, eli.fianchi, s);
+    this.scritta(testo, x, Math.min(this.d.h - 24 * u, y + 78 * u + Math.abs(Math.sin(t * 7)) * 4 * u), 20 * u, '#ff7ab4');
   }
 
   vespa(c, w, h, u, t) {
