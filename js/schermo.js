@@ -1,5 +1,5 @@
 // Scritte, barre, schede e piantina sopra alla scena. Si tocca la pagina solo quando un valore cambia davvero.
-import { RICHIESTE, OGGETTI, CONSIGLI } from './testi.js';
+import { RICHIESTE, OGGETTI, CONSIGLI, FACCENDE } from './testi.js';
 import { STANZE, T } from './mappa.js';
 
 const $ = (id) => document.getElementById(id);
@@ -10,8 +10,11 @@ const FACCE = { eli: 'img/faccia_eli.webp', gatto: 'img/faccia_tamiyo.webp' };
 export const stelle = (n, grandi = false) => `<div class="stelle${grandi ? ' grandi' : ''}" role="img" aria-label="${n} stelle su 3">${[0, 1, 2].map((i) => `<svg viewBox="0 0 24 24" style="--n:${i}" class="${i < n ? '' : 'no'}"><path d="${STELLA}"/></svg>`).join('')}</div>`;
 
 export class Schermo {
-  constructor(img) {
+  // icone = figurine delle faccende, le stesse delle frecce
+  constructor(img, icone) {
     this.img = img;
+    this.icone = icone;
+    this.figure = {};
     this.prima = {};
     this.schede = new Map();
     this.coda = [];
@@ -59,17 +62,20 @@ export class Schermo {
     this.se(`${id}!`, v > allarme, (a) => $(id).classList.toggle('alta', a));
   }
 
+  // richieste di Eli e Tamiyo e faccende di casa: stessa scheda, con il tempo che resta intorno alla figurina
   aggiornaSchede(p) {
-    for (const [r, s] of this.schede) if (!p.richieste.includes(r)) { s.el.remove(); this.schede.delete(r); }
-    for (const r of p.richieste) {
-      if (!this.schede.has(r)) this.schede.set(r, this.creaScheda(r));
-      const s = this.schede.get(r), testo = this.testoScheda(r, p);
+    const voci = [...p.richieste.map((r) => [r, r.pazienza / r.massima, this.testoScheda(r, p), r.chi]), ...p.faccende.visibili.map((f) => { const n = p.faccende.icona(f); return [f, f.resta / f.massima, FACCENDE[n], n]; })];
+    for (const [r, s] of this.schede) if (!voci.some((v) => v[0] === r)) { s.el.remove(); this.schede.delete(r); }
+    for (const [r, quanto, testo, figura] of voci) {
+      if (!this.schede.has(r)) this.schede.set(r, this.creaScheda(r.tipo));
+      const s = this.schede.get(r);
+      if (s.figura !== figura) { s.figura = figura; s.img.src = FACCE[figura] ?? (this.figure[figura] ??= this.icone[figura].toDataURL()); }
       if (s.testo !== testo) {
         s.testo = testo;
         s.p.textContent = testo;
         if (r.tipo === 'aiuto' && r.oggetto !== undefined) s.p.append(this.icona(2 + r.oggetto));
       }
-      const resta = Math.max(0, Math.round((r.pazienza / r.massima) * 100));
+      const resta = Math.max(0, Math.round(quanto * 100));
       if (s.resta !== resta) { s.resta = resta; s.cerchio.style.strokeDashoffset = 100 - resta; s.el.classList.toggle('poca', resta < 30); }
     }
   }
@@ -81,12 +87,12 @@ export class Schermo {
     return p.mano?.oggetto === r.oggetto ? `Portale ${nome}` : `Vuole ${nome}`;
   }
 
-  creaScheda(r) {
+  creaScheda(tipo) {
     const el = document.createElement('div');
-    el.className = 'scheda';
-    el.innerHTML = `<div class="chi"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="44" pathLength="100"/></svg><img src="${FACCE[r.chi]}" alt=""></div><p></p>`;
+    el.className = `scheda ${tipo}`;
+    el.innerHTML = '<div class="chi"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="44" pathLength="100"/></svg><img alt=""></div><p></p>';
     $('schede').append(el);
-    return { el, p: el.querySelector('p'), cerchio: el.querySelectorAll('circle')[1] };
+    return { el, p: el.querySelector('p'), img: el.querySelector('img'), cerchio: el.querySelectorAll('circle')[1] };
   }
 
   icona(n) {
@@ -110,10 +116,13 @@ export class Schermo {
     const nome = this.coda.shift();
     if (!nome) return;
     this.mostrato = nome;
-    this.consiglioResta = 3.4;
-    $('consiglio').textContent = CONSIGLI[nome][tocco ? 'tocco' : 'tasti'];
+    this.consiglioResta = CONSIGLI[nome] ? 3.4 : 4.6;
+    $('consiglio').textContent = CONSIGLI[nome]?.[tocco ? 'tocco' : 'tasti'] ?? nome;
     $('consiglio').classList.add('su');
   }
+
+  // una frase intera, non un consiglio della lista
+  avvisa(testo) { this.coda.push(testo); }
 
   zittisci(nome) { if (this.mostrato === nome) this.consiglioResta = 0; this.coda = this.coda.filter((n) => n !== nome); }
 
@@ -157,9 +166,9 @@ export class Schermo {
       leva.firstElementChild.style.transform = `translate(${l.x - l.ox}px, ${l.y - l.oy}px)`;
       leva.classList.toggle('piano', Math.hypot(l.x - l.ox, l.y - l.oy) < 27);
     }
-    this.se('azione', azione?.tipo ?? null, (tipo) => {
-      b.hidden = !tipo;
-      if (tipo) { b.className = tipo; b.querySelector('span').textContent = azione.testo; }
+    this.se('azione', azione ? `${azione.tipo} ${azione.testo}` : null, (c_e) => {
+      b.hidden = !c_e;
+      if (c_e) { b.className = azione.tipo; b.querySelector('span').textContent = azione.testo; }
     });
     if (azione) this.se('anello', Math.round((azione.progresso ?? 0) * 50), (v) => { $('anello').style.strokeDashoffset = 100 - v * 2; });
   }

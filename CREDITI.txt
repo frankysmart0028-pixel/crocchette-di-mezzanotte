@@ -2,3 +2,5 @@ Personaggi: Liberated Pixel Cup (CC-BY-SA 3.0 / GPL 3.0), vedi immagini/personag
 Mobili: Kenney, Roguelike Indoor (CC0). Suoni veri (passi, porta, miagolii, acqua): vedi suoni/CREDITI_SUONI.txt (CC0)
 Carattere: Fredoka, SIL Open Font License (font/LICENZA_OFL_Fredoka.txt)
 Musica ed effetti: originali, creati da strumenti/crea_audio_telefono.py
+Risata in aereo: "laughter-male_029-030 037-042" di Gerent, Freesound 558248 (CC0), https://freesound.org/s/558248/
+Suoni di faccende, poteri e viaggi: originali, creati da strumenti/crea_suoni_faccende.py

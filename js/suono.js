@@ -6,7 +6,8 @@ const CASA = (64 * 60) / 104;
 const ANELLI = { casa_base: CASA, casa_melodia: CASA, casa_tensione: CASA, ninnananna: (48 * 60) / 92, viaggio: (32 * 60) / 164, notte: 16 };
 const EFFETTI = ['croc', 'stanza', 'tutte', 'esaudita', 'richiesta', 'sospetta', 'vista', 'luna', 'tocco', 'vola', 'puf', 'crampo', 'sforzo',
   'cuore', 'fusa', 'motore_aereo', 'motore_scooter', 'legno1', 'legno2', 'legno3', 'legno4', 'erba1', 'erba2', 'porta', 'miao', 'gattino',
-  'risata', 'oggetto', 'colpo', 'acqua', 'interruttore'];
+  'risata', 'oggetto', 'colpo', 'acqua', 'interruttore',
+  'tuono', 'vaso_rotto', 'spinta', 'squillo', 'hurp', 'folata', 'centrifuga', 'russa', 'sorso', 'missione', 'capriola', 'passaggio', 'clacson', 'gomme'];
 const SCALA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];       // la campanella sale quando ne raccogli tante di fila
 
 export class Suono {
@@ -18,6 +19,8 @@ export class Suono {
     this.muto = false;
     this.motoreAcceso = null;
   }
+
+  get quanti() { return Object.keys(ANELLI).length + EFFETTI.length; }
 
   // prima si scaricano i file (si puo' fare subito), poi il telefono permette di suonare solo dopo un tocco
   async scarica(avanza = () => {}) {
@@ -136,10 +139,20 @@ export class Suono {
     s.buffer = dati;
     s.loop = true;
     g.gain.value = 0;
-    g.gain.setTargetAtTime(0.3, this.ctx.currentTime, 0.3);
-    s.connect(g).connect(this.effetti);
+    const p = this.ctx.createStereoPanner?.();
+    if (p) s.connect(g).connect(p).connect(this.effetti); else s.connect(g).connect(this.effetti);
     s.start();
-    this.motoreAcceso = { s, g };
+    this.motoreAcceso = { s, g, p };
+  }
+
+  // il motore segue la manovra: tono (1 = normale), volume e da che parte arriva
+  regolaMotore(tono, volume, pan) {
+    const m = this.motoreAcceso;
+    if (!m) return;
+    const ora = this.ctx.currentTime;
+    m.s.playbackRate.setTargetAtTime(tono, ora, 0.09);
+    m.g.gain.setTargetAtTime(volume, ora, 0.08);
+    m.p?.pan.setTargetAtTime(Math.max(-0.8, Math.min(0.8, pan)), ora, 0.08);
   }
 
   cambiaMuto(muto) {

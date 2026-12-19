@@ -3,12 +3,14 @@ import dati from './dati_casa.js';
 import { T, STANZE, centro } from './mappa.js';
 import { Fumetti, freccia } from './segnali.js';
 import { Luminarie } from './luminarie.js';
+import { FaccendeDisegno } from './faccende_disegno.js';
+import { DIVANO } from './faccende.js';
 
 const B = dati.casa.bordo * T;                  // il bosco attorno alla casa
 const LARGA = 24 * T, ALTA = 17 * T;
 const RIGHE = { '0,-1': 0, '-1,0': 1, '0,1': 2, '1,0': 3 };
 const LUCE = 5;                                 // la mappa delle luci e' 5 volte piu' piccola: sfuma da sola ed e' leggera
-const TIPI_FRECCIA = { oggetto: '#ffe066', eli: '#ff8ac0', gatto: '#ffb25c', bagno: '#8fdcff', letto: '#ffe066', luci: '#7dffb0', scatoletta: '#8fdcff', crocchetta: '#e8c39a' };
+const TIPI_FRECCIA = { oggetto: '#ffe066', eli: '#ff8ac0', gatto: '#ffb25c', bagno: '#8fdcff', letto: '#ffe066', luci: '#7dffb0', scatoletta: '#8fdcff', crocchetta: '#e8c39a', faccenda: '#6ff0d8' };
 
 const tela = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
@@ -23,6 +25,7 @@ export class Disegno {
     this.qualita = 1;
     this.segnali = true;                     // frecce, fumetti e sguardo di Eli: solo mentre si gioca
     this.fumetti = new Fumetti();
+    this.faccende = new FaccendeDisegno(this);
     this.cam = null;
     this.stanzeAccese = {};
     this.lucciole = Array.from({ length: 22 }, (_, i) => ({ a: i * 2.4, x: i % 2 ? 20 + ((i * 131) % (LARGA - 40)) : i % 4 ? 40 : LARGA - 40, y: i % 2 ? (i % 4 === 1 ? 44 : ALTA - 46) : 40 + ((i * 97) % (ALTA - 80)) }));
@@ -75,6 +78,7 @@ export class Disegno {
     const c = this.c, k = this.k, s = effetti.spostamento();
     this.festa = p.natale ? (this.luminarie ??= new Luminarie(this, B)) : null;
     this.festa?.aggiorna(p, dt);
+    this.faccende.aggiorna(p, dt);
     this.ox = Math.round(this.w / 2 - (this.cx + s.x) * k);
     this.oy = Math.round(this.h / 2 - (this.cy + s.y) * k);
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -87,6 +91,7 @@ export class Disegno {
     c.drawImage(this.festa?.casa ?? this.img.casa, x0 + B, y0 + B, w, h, x0, y0, w, h);
     this.festa?.aTerra(p, t);
     this.aTerra(p, t);
+    this.faccende.aTerra(p, t);
     this.corpi(p, t);
     this.illumina(p, t, dt);
     c.setTransform(k, 0, 0, k, this.ox, this.oy);
@@ -134,11 +139,12 @@ export class Disegno {
       lista.push([piede, () => c.drawImage(this.festa?.mobili ?? this.img.mobili, sx, sy, w, h, x, y, w, h)]);
     }
     if (this.festa) lista.push(...this.festa.corpi(p));
+    lista.push(...this.faccende.corpi(p, t));
     const eli = p.eli.piedi(), gatto = p.gatto.piedi();
     if (!p.nascondiAle) lista.push([p.seduta ? p.ale.y + 14 : p.ale.y, () => this.ale(p, t)]);
-    lista.push([eli.y, () => this.persona('eli', this.img.eli, p.eli, eli)]);
-    const gioca = p.natale?.gioco?.t > 0;
-    lista.push([gatto.y + (gioca ? 6 : -2), () => (gioca ? this.festa.gatto(p.gatto, p.natale, gatto.x, gatto.y, dati.personaggi.gatto, 1, dati.personaggi.piede.gatto) : this.gatto(p.gatto, gatto))]);
+    lista.push(p.faccende.eliDorme ? [DIVANO.y + 14, () => this.faccende.eliDorme(p, t)] : [eli.y, () => this.persona('eli', this.img.eli, p.eli, eli)]);
+    const gioca = p.natale?.gioco?.t > 0, spinge = p.faccende.di('vaso')?.fase === 'spinge';
+    lista.push([gatto.y + (gioca ? 6 : -2), () => (spinge ? this.faccende.gatto(p, gatto.x, gatto.y) : gioca ? this.festa.gatto(p.gatto, p.natale, gatto.x, gatto.y) : this.gatto(p, gatto, t))]);
     lista.sort((a, b) => a[0] - b[0]).forEach((v) => v[1]());
   }
 
@@ -167,8 +173,9 @@ export class Disegno {
     if (p.mano) this.icona(p.mano === 'scatoletta' ? 1 : 2 + p.mano.oggetto, a.x, a.y - 56 + Math.sin(t * 5) * 1.5, 22);
   }
 
-  gatto(k, { x, y }) {
-    const [w, h, n] = dati.personaggi.gatto;
+  gatto(p, { x, y }, t) {
+    const [w, h, n] = dati.personaggi.gatto, k = p.gatto;
+    if (p.faccende.di('palla')?.fase === 'hurp') { x += Math.sin(t * 34) * 1.1; y += Math.abs(Math.sin(t * 7.5)) * 2.5; }      // hurp, hurp
     this.ombra(x, y, 12);
     this.c.drawImage(this.img.gatto, (k.fermo ? 0 : Math.floor(k.strada / 7) % n) * w, RIGHE[k.faccia.join()] * h, w, h, Math.round(x - w / 2), Math.round(y - dati.personaggi.piede.gatto - 1), w, h);
   }
@@ -195,7 +202,8 @@ export class Disegno {
 
   ambiente(p) {
     const passata = 1 - p.resto / p.notte.secondi, alba = Math.max(0, (passata - 0.72) / 0.28);
-    return p.notte.buio.map((v, i) => Math.round(v + ([236, 150, 140][i] - v) * alba * 0.62));
+    const luce = 0.42 + 0.58 * this.faccende.corrente;
+    return p.notte.buio.map((v, i) => Math.round((v + ([236, 150, 140][i] - v) * alba * 0.62) * luce));
   }
 
   illumina(p, t, dt) {
@@ -212,17 +220,18 @@ export class Disegno {
       this.stanzeAccese[id] = v + (su - v) * Math.min(1, dt * 2.2);
       const r = STANZE[id].r;
       if (v < 0.01 || !r) continue;
-      l.globalAlpha = v;
+      l.globalAlpha = v * this.faccende.corrente;
       l.fillStyle = 'rgb(172,132,78)';
       l.fillRect(r[0] * T, (r[1] - 1) * T, (r[2] - r[0] + 1) * T, (r[3] - r[1] + 2) * T);
     }
-    for (const [x, y, r] of dati.casa.luci) this.macchia(x, y, r * 1.25 * (1 + Math.sin(t * 9 + x) * 0.03), '#ffb45e', 0.75);
+    for (const [x, y, r] of dati.casa.luci) this.macchia(x, y, r * 1.25 * (1 + Math.sin(t * 9 + x) * 0.03), '#ffb45e', 0.75 * this.faccende.corrente);
+    this.faccende.illumina(p);
     this.festa?.illumina(p, t);
     this.torcia(p, t);
     const eli = p.eli.piedi(), gatto = p.gatto.piedi();
     this.macchia(eli.x, eli.y - 18, 62, '#ff9cc4', 0.6);
     this.macchia(gatto.x, gatto.y - 8, 42, '#d8cfe6', 0.5);
-    for (const i of p.indicazioni()) if (i.tipo !== 'eli' && i.tipo !== 'gatto') this.macchia(i.x, i.y, 66 + Math.sin(t * 4) * 6, '#ffe9b0', 0.85);
+    for (const i of p.indicazioni()) if (i.tipo !== 'eli' && i.tipo !== 'gatto' && !(i.tipo === 'crocchetta' && p.faccende.buio)) this.macchia(i.x, i.y, 66 + Math.sin(t * 4) * 6, '#ffe9b0', 0.85);
     l.globalAlpha = 1;
     const c = this.c;
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -264,7 +273,7 @@ export class Disegno {
       c.globalAlpha = 0.16 + 0.07 * Math.sin(t * 3 + m.x);
       c.drawImage(this.tinta('#ffcf80'), m.x - 15, m.y - 17, 30, 30);
     }
-    for (const [x, y, r] of dati.casa.luci) { c.globalAlpha = 0.16 + 0.03 * Math.sin(t * 11 + y); c.drawImage(this.tinta('#ff9a3c'), x - r * 0.7, y - r * 0.9, r * 1.4, r * 1.4); }
+    for (const [x, y, r] of dati.casa.luci) { c.globalAlpha = (0.16 + 0.03 * Math.sin(t * 11 + y)) * this.faccende.corrente; c.drawImage(this.tinta('#ff9a3c'), x - r * 0.7, y - r * 0.9, r * 1.4, r * 1.4); }
     for (const f of this.festa ? [] : this.lucciole) {
       const x = f.x + Math.sin(t * 0.5 + f.a) * 22, y = f.y + Math.cos(t * 0.63 + f.a * 2) * 14;
       c.globalAlpha = Math.max(0, Math.sin(t * 1.7 + f.a * 3)) * 0.9;
@@ -273,7 +282,8 @@ export class Disegno {
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
     this.festa?.brilla(p, t);
-    if (!(p.natale?.gioco?.t > 0)) this.occhi(p, t);
+    this.faccende.brilla(p, t);
+    if (!(p.natale?.gioco?.t > 0) && p.faccende.di('vaso')?.fase !== 'spinge') this.occhi(p, t);
   }
 
   // nel buio si vedono solo gli occhi di Tamiyo
@@ -288,9 +298,9 @@ export class Disegno {
   // fin dove vede Eli: cosi' si capisce quando passare in punta di piedi
   sguardo(p, t) {
     const e = p.eli;
-    if (e.modo === 'chiede' || e.attesa > 0) return;
+    if (e.modo === 'chiede' || e.attesa > 0 || p.faccende.eliDorme) return;
     const c = this.c, { x, y } = e.piedi(), verso = Math.atan2(e.faccia[1], e.faccia[0]);
-    const R = p.notte.vista * T * (p.ale.piano || p.ale.fermo ? 0.6 : 1), apre = 1.21;
+    const R = p.notte.vista * T * (p.silenzioso || p.ale.fermo ? 0.6 : 1) * (p.faccende.buio ? 0.6 : 1), apre = 1.21;
     this.R = (this.R ?? R) + (R - (this.R ?? R)) * 0.12;
     const colore = e.modo === 'arriva' || e.modo === 'sospetta' ? '255,90,120' : e.modo === 'cerca' ? '255,190,90' : '255,160,205';
     const g = c.createRadialGradient(x, y - 8, 6, x, y - 8, this.R);
@@ -320,7 +330,7 @@ export class Disegno {
       c.fillText(segno[0], eli.x, y);
     }
     const vista = { x0: -this.ox / this.k, y0: -this.oy / this.k, x1: (this.w - this.ox) / this.k, y1: (this.h - this.oy) / this.k };
-    this.fumetti.disegna(c, { ale: { x: p.ale.x, y: p.ale.y - 54 }, eli: { x: eli.x, y: eli.y - 54 }, gatto: { x: gatto.x, y: gatto.y - 34 } }, vista);
+    this.fumetti.disegna(c, { ale: { x: p.ale.x, y: p.ale.y - 54 }, eli: p.faccende.eliDorme ? { x: DIVANO.x - 30, y: DIVANO.y - 14 } : { x: eli.x, y: eli.y - 54 }, gatto: { x: gatto.x, y: gatto.y - 34 } }, vista);
     for (const i of p.indicazioni()) freccia(this, i, p, t, vista, TIPI_FRECCIA[i.tipo]);
   }
 }

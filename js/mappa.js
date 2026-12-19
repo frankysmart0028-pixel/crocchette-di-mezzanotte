@@ -111,5 +111,8 @@ export class Mappa {
   }
 }
 
+// aggiunge mobili nuovi (casella piena) alla pianta
+export const conSolidi = (righe, celle) => righe.map((riga, r) => [...riga].map((ch, c) => (celle.some((k) => k[0] === c && k[1] === r) ? '*' : ch)).join(''));
+
 export const centro = ([c, r]) => ({ x: (c + 0.5) * T, y: (r + 0.5) * T + 4 });
 export const distanza = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

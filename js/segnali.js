@@ -67,7 +67,7 @@ function lampadina(c, x, y, colore) {
 
 // in vista: una freccetta che rimbalza sopra. Fuori: un bollo sul bordo dello schermo, con l'icona di cosa c'e' di la'.
 export function freccia(d, i, p, t, vista, colore) {
-  const c = d.c, schede = d.vh > d.vw ? p.richieste.length * 54 : 0, alto = vista.y0 + (d.margini.alto + schede) / d.zoom, basso = vista.y1 - d.margini.basso / d.zoom;
+  const c = d.c, schede = d.vh > d.vw ? (p.richieste.length + p.faccende.visibili.length) * 54 : 0, alto = vista.y0 + (d.margini.alto + schede) / d.zoom, basso = vista.y1 - d.margini.basso / d.zoom;
   const dentro = i.x > vista.x0 + 14 && i.x < vista.x1 - 14 && i.y > alto && i.y < basso;
   if (dentro) {
     if (i.tipo === 'crocchetta' && Math.hypot(i.x - p.ale.x, i.y - p.ale.y) < 60) return;
@@ -85,10 +85,14 @@ export function freccia(d, i, p, t, vista, colore) {
   c.lineWidth = 4; c.strokeStyle = '#1a0f30'; c.stroke();
   c.fillStyle = '#fffaf0'; c.fill();
   c.lineWidth = 2; c.strokeStyle = colore; c.stroke();
-  if (i.tipo === 'eli' || i.tipo === 'gatto') {
-    const f = i.tipo === 'eli' ? d.img.faccia_eli : d.img.faccia_tamiyo, h = 22, w = (f.width / f.height) * h;
+  if (i.tipo === 'eli' || i.tipo === 'gatto' || i.icona === 'eli') {
+    const f = i.tipo !== 'gatto' ? d.img.faccia_eli : d.img.faccia_tamiyo, h = 22, w = (f.width / f.height) * h;
     c.imageSmoothingEnabled = true;
     c.drawImage(f, x - w / 2, y - h / 2, w, h);
+    c.imageSmoothingEnabled = false;
+  } else if (i.tipo === 'faccenda') {
+    c.imageSmoothingEnabled = true;
+    c.drawImage(d.faccende.icone[i.icona], x - 12, y - 12, 24, 24);
     c.imageSmoothingEnabled = false;
   } else if (i.tipo === 'crocchetta') c.drawImage(d.img.crocca, x - 10, y - 8, 20, 16);
   else if (i.tipo === 'scatoletta') d.icona(1, x, y, 22);

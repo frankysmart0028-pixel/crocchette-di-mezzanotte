@@ -1,4 +1,5 @@
 // Tutto cio' che si vede a Natale: neve, file di lucine in giardino, albero, interruttori, zampina di Tamiyo.
+import dati from './dati_casa.js';
 import { T } from './mappa.js';
 import { ALBERO, INTERRUTTORI } from './natale.js';
 
@@ -224,25 +225,28 @@ export class Luminarie {
 
   colpo(e, t) { this.zampata = { ...e, t, albero: Math.abs(e.x - PIEDE_ALBERO.x) < 50 && Math.abs(e.y - PIEDE_ALBERO.y) < 50 }; }
 
-  // Tamiyo in piedi sulle zampe dietro, con una zampina che da' colpetti alle lucine
-  gatto(k, natale, x, y, [w, h], riga, piede) {
-    const c = this.d.c, verso = k.faccia[0], su = natale.zampina();
-    const qui = x + verso * (Math.abs(x - PIEDE_ALBERO.x) < 60 ? -5 : 9);      // vicina al filo, ma non dentro l'albero
-    this.d.ombra(qui - verso * 3, y, 13);
-    c.save();
-    c.translate(qui, y);
-    c.scale(-verso, 1);                                          // si disegna sempre rivolta a sinistra
-    c.translate(8, 0);                                           // si alza facendo perno sulle zampe dietro
-    c.rotate(0.1 + su * 0.12);
-    c.translate(-8, 0);
-    const img = this.d.img.gatto, sx = 0, sy = riga * h, x0 = -w / 2, y0 = -piede - 1;
-    c.drawImage(img, sx, sy, w, 22, x0, y0, w, 22);
-    c.drawImage(img, sx + 18, sy + 22, w - 18, h - 22, x0 + 18, y0 + 22, w - 18, h - 22);
-    c.translate(x0 + 12, y0 + 20);
-    c.rotate(0.5 + su * 1.35);                                   // da bassa in avanti fino a sopra il muso
-    c.fillStyle = '#23232f'; c.fillRect(-3, -2, 6, 15);
-    c.fillStyle = '#8b8d9c'; c.fillRect(-2, -2, 4, 11);
-    c.fillStyle = '#f1f2f7'; c.fillRect(-2, 9, 4, 3);
-    c.restore();
+  gatto(k, natale, x, y) {
+    const verso = k.faccia[0];
+    zampina(this.d, x + verso * (Math.abs(x - PIEDE_ALBERO.x) < 60 ? -5 : 9), y, verso, natale.zampina());      // vicina al filo, ma non dentro l'albero
   }
+}
+
+// Tamiyo in piedi sulle zampe dietro, con una zampina che da' colpetti. su: 0 = zampa bassa, 1 = sopra il muso
+export function zampina(d, x, y, verso, su) {
+  const c = d.c, [w, h] = dati.personaggi.gatto, img = d.img.gatto, sy = h, x0 = -w / 2, y0 = -dati.personaggi.piede.gatto - 1;
+  d.ombra(x - verso * 3, y, 13);
+  c.save();
+  c.translate(x, y);
+  c.scale(-verso, 1);                                          // si disegna sempre rivolta a sinistra
+  c.translate(8, 0);                                           // si alza facendo perno sulle zampe dietro
+  c.rotate(0.1 + su * 0.12);
+  c.translate(-8, 0);
+  c.drawImage(img, 0, sy, w, 22, x0, y0, w, 22);
+  c.drawImage(img, 18, sy + 22, w - 18, h - 22, x0 + 18, y0 + 22, w - 18, h - 22);
+  c.translate(x0 + 12, y0 + 20);
+  c.rotate(0.5 + su * 1.35);                                   // da bassa in avanti fino a sopra il muso
+  c.fillStyle = '#23232f'; c.fillRect(-3, -2, 6, 15);
+  c.fillStyle = '#8b8d9c'; c.fillRect(-2, -2, 4, 11);
+  c.fillStyle = '#f1f2f7'; c.fillRect(-2, 9, 4, 3);
+  c.restore();
 }

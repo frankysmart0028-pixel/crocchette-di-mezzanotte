@@ -1,5 +1,5 @@
 // La versione natalizia: dove sono le luci, chi le accende, dove gioca Tamiyo. Nessun disegno qui.
-import { T, centro, distanza } from './mappa.js';
+import { T, centro, distanza, conSolidi } from './mappa.js';
 
 export const ALBERO = [9, 8];                              // nel corridoio, tra cucina e camera
 const PALETTI = [[9, 1], [1, 12]];                         // gli interruttori in giardino: a nord e fuori dal salotto
@@ -17,7 +17,7 @@ export const INTERRUTTORI = [
 // a Natale il gioco parte gia' vestito a festa, dall'1 dicembre alla Befana
 export const periodoNatalizio = (g = new Date()) => g.getMonth() === 11 || (g.getMonth() === 0 && g.getDate() <= 6);
 
-export const mappaConAlbero = (righe) => righe.map((r, i) => (i === ALBERO[1] ? `${r.slice(0, ALBERO[0])}*${r.slice(ALBERO[0] + 1)}` : r));
+export const mappaConAlbero = (righe) => conSolidi(righe, [ALBERO]);
 
 export class Natale {
   constructor(partita) {

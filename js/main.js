@@ -9,11 +9,13 @@ import { Comandi } from './comandi.js';
 import { Schermo, stelle } from './schermo.js';
 import { Viaggio } from './viaggio.js';
 import { periodoNatalizio } from './natale.js';
+import { MISSIONI, PREMIO } from './missioni.js';
 
 const $ = (id) => document.getElementById(id);
 const FILE = { casa: 'casa.png', mobili: 'mobili.png', ale: 'ale.png', eli: 'eli.png', gatto: 'gatto.png', seduto: 'seduto.png', oggetti: 'oggetti.png',
   faccia_ale: 'faccia_ale.webp', faccia_eli: 'faccia_eli.webp', faccia_tamiyo: 'faccia_tamiyo.webp', aereo: 'aereo.webp', aereo_gatto: 'aereo_gatto.webp', scooter: 'scooter.webp', elisa_corre: 'elisa_corre.webp' };
 const CHIAVE = 'crocchette_v3';
+const AIUTO = 30, AIUTO_MASSIMO = 60;      // secondi in piu' dalla seconda sconfitta di fila nella stessa notte
 const MEZZI = ['aereo', 'scooter', 'aereo_gatto'];
 
 // ------------------------------------------------------------------ salvataggio (se il browser non lo permette si gioca lo stesso)
@@ -22,7 +24,8 @@ const salvato = (() => {
   try { s = JSON.parse(localStorage.getItem(CHIAVE) ?? '{}') ?? {}; } catch { /* vuoto o rovinato: si riparte da zero */ }
   const numero = (v, massimo) => (Number.isFinite(v) ? Math.max(0, Math.min(massimo, Math.floor(v))) : 0);
   const tre = (v, massimo) => [0, 1, 2].map((i) => numero(Array.isArray(v) ? v[i] : 0, massimo));
-  return { aperta: numero(s.aperta, 2), stelle: tre(s.stelle, 3), punti: tre(s.punti, 1e7), record: numero(s.record, 1e8), muto: s.muto === true, natale: typeof s.natale === 'boolean' ? s.natale : null, consigli: Array.isArray(s.consigli) ? s.consigli.map(String) : [] };
+  return { aperta: numero(s.aperta, 2), stelle: tre(s.stelle, 3), punti: tre(s.punti, 1e7), record: numero(s.record, 1e8), muto: s.muto === true, natale: typeof s.natale === 'boolean' ? s.natale : null, consigli: Array.isArray(s.consigli) ? s.consigli.map(String) : [],
+    missioni: Array.isArray(s.missioni) ? s.missioni.filter((m) => Object.hasOwn(MISSIONI, m)) : [], perse: tre(s.perse, 9) };
 })();
 const salva = () => { try { localStorage.setItem(CHIAVE, JSON.stringify(salvato)); } catch { /* navigazione privata */ } };
 
@@ -82,6 +85,8 @@ async function tieniAcceso() {
   try { if (!tieniAcceso.blocco || tieniAcceso.blocco.released) tieniAcceso.blocco = await navigator.wakeLock?.request('screen'); } catch { /* batteria scarica o non previsto */ }
 }
 
+const segreta = (m) => `<p class="segreta"><b>Missione segreta${m.stato === 'fatta' ? ': riuscita!' : m.stato === 'persa' ? ': sfumata' : ''}</b>${m.testo}</p>`;
+
 function pausa() {
   if (stato !== 'gioco') return;
   stato = 'pausa';
@@ -89,7 +94,7 @@ function pausa() {
   comandi.azzera();
   suono.pausa(true);
   schermo.mostra(false);
-  pagina(`<h2>Pausa</h2><p>${NOTTI[partita.indice].titolo}: mancano ${partita.crocchette.length} crocchette.</p>
+  pagina(`<h2>Pausa</h2><p>${NOTTI[partita.indice].titolo}: mancano ${partita.crocchette.length} crocchette.</p>${segreta(partita.missione)}
     <button class="grande" data-fai="riprendi">Riprendi</button>
     <div class="fila"><button class="piccolo" data-notte="${partita.indice}">Ricomincia la notte</button><button class="piccolo" data-fai="muto">${salvato.muto ? 'Accendi il suono' : 'Spegni il suono'}</button><button class="piccolo" data-fai="titolo">Esci</button></div>`);
 }
@@ -111,15 +116,15 @@ function risultato() {
   if (f.esito !== 'letto') {
     const s = SCONFITTE[f.esito];
     suono.suonaBrano('ninnananna');
-    pagina(`${VOLTI}<h2>${s.titolo}</h2><p>${s.frase}</p><p>Mancavano ${partita.crocchette.length} crocchette.</p>
+    pagina(`${VOLTI}<h2>${s.titolo}</h2><p>${s.frase}</p><p>Mancavano ${partita.crocchette.length} crocchette.${aiuto(i) ? ` La prossima volta hai ${aiuto(i)} secondi in più.` : ''}</p>
       <button class="grande" data-notte="${i}">Riprova</button><div class="fila"><button class="piccolo" data-fai="titolo">Menu</button></div>`);
     return;
   }
   suono.suonaBrano('ninnananna');
-  const totale = salvato.punti.reduce((a, b) => a + b, 0);
+  const totale = salvato.punti.reduce((a, b) => a + b, 0), premio = partita.missione.stato === 'fatta' ? PREMIO : 0;
   pagina(`<h2>${NOTTI[i].titolo} fatta!</h2>${stelle(f.stelle, true)}
-    <div class="conto"><div>Crocchette e richieste<b>${partita.punti - f.lune - f.tempo}</b></div><div>Ore di sonno salvate<b>${f.lune}</b></div><div>Prima dell'alba<b>${f.tempo}</b></div><div class="totale">Totale<b>${totale}</b></div></div>
-    <p>Serie più lunga: ${partita.comboMassimo} crocchette di fila</p>
+    <div class="conto"><div>Crocchette e richieste<b>${partita.punti - f.lune - f.tempo - premio}</b></div><div>Ore di sonno salvate<b>${f.lune}</b></div><div>Prima dell'alba<b>${f.tempo}</b></div>${premio ? `<div>Missione segreta<b>${premio}</b></div>` : ''}<div class="totale">Totale<b>${totale}</b></div></div>
+    ${segreta(partita.missione)}
     <button class="grande" data-notte="${i + 1}">${NOTTI[i + 1].titolo}<small>${NOTTI[i + 1].sotto}</small></button>
     <div class="fila"><button class="piccolo" data-notte="${i}">Rigioca</button><button class="piccolo" data-fai="titolo">Menu</button></div>`);
   f.stelle && [0, 1, 2].slice(0, f.stelle).forEach((k) => suono.suona('esaudita', { dopo: 0.35 + k * 0.28, tono: k * 3, volume: 0.7 }));
@@ -159,10 +164,12 @@ async function cambia(fai) {
   try { fai(); } finally { $('velo').classList.remove('su'); tendina = false; }
 }
 
+const aiuto = (i) => Math.min(AIUTO_MASSIMO, Math.max(0, salvato.perse[i] - 1) * AIUTO);
+
 function inizia(i) {
   pagina('');
   if (i === 0) salvato.punti = [0, 0, 0];             // una nuova storia: il totale riparte
-  partita = new Partita(i, { natale: aNatale() });
+  partita = new Partita(i, { natale: aNatale(), aiuto: aiuto(i), missioni: salvato.missioni });
   effetti.svuota();
   volanti.length = 0;
   disegno.fumetti.svuota();
@@ -173,6 +180,7 @@ function inizia(i) {
   schermo.visti = new Set(salvato.consigli);
   schermo.mostra(true);
   schermo.festa(NOTTI[i].titolo, NOTTI[i].sotto);
+  schermo.avvisa(`Missione segreta: ${partita.missione.testo}`);
   suono.pausa(false);
   suono.suonaBrano('casa');
   suono.tensione(0);
@@ -184,17 +192,27 @@ function inizia(i) {
   tieniAcceso();
 }
 
+// conta solo se arrivi a letto, come i punti; fatte tutte, si ricomincia
+function segnaMissione() {
+  const { id, stato: esito } = partita.missione;
+  if (esito !== 'fatta') return;
+  const fatte = [...new Set([...salvato.missioni, id])];
+  salvato.missioni = fatte.length === Object.keys(MISSIONI).length ? [] : fatte;
+}
+
 function fineNotte() {
   const f = partita.finita;
   comandi.attivi = false;
   comandi.azzera();
   schermo.comandi(comandi, null);
   salvato.consigli = [...schermo.visti];
+  salvato.perse[partita.indice] = f.esito === 'letto' ? 0 : salvato.perse[partita.indice] + 1;
   if (f.esito === 'letto') {
     salvato.punti[partita.indice] = partita.punti;
     salvato.stelle[partita.indice] = Math.max(salvato.stelle[partita.indice], f.stelle);
     salvato.aperta = Math.max(salvato.aperta, Math.min(2, partita.indice + 1));
     salvato.record = Math.max(salvato.record, salvato.punti.reduce((a, b) => a + b, 0));
+    segnaMissione();
     partita.nascondiAle = true;
     effetti.fumo(partita.ale.x, partita.ale.y - 20, 14);
     effetti.luccichio(partita.ale.x, partita.ale.y - 24, '#ffe066', 18, 120);
@@ -227,6 +245,7 @@ const vicino = (x, y) => Math.max(0.15, 1 - Math.hypot(x - partita.ale.x, y - pa
 const REAZIONI = {
   passo(e) {
     suono.passo(e.pavimento, e.piano);
+    if (partita.faccende.potere?.tipo === 'caffe') effetti.polvere(e.x, e.y, '#ffcf8a');
     if (!e.piano) effetti.polvere(e.x, e.y, e.pavimento === 'erba' ? (partita.natale ? 'rgba(240,246,255,.8)' : 'rgba(170,220,140,.5)') : undefined);
     if (!e.piano && partita.notte.udito) effetti.onda(e.x, e.y, 24, 'rgba(255,255,255,.3)');
   },
@@ -304,6 +323,47 @@ const REAZIONI = {
     schermo.festa(e.motivo === 'eli' ? 'Eli è delusa' : 'Troppe cose!', 'Un\'ora di sonno in meno');
     navigator.vibrate?.(120);
   },
+  // ---- faccende, poteri e missioni
+  faccenda(e) {
+    navigator.vibrate?.(25);
+    if (e.faccenda === 'buio') { suono.suona('tuono', { volume: 0.9 }); suono.faiSpazio(1.6, 0.25); effetti.lampeggia('#d5deff', 0.5); effetti.scossa(0.45); return; }
+    if (e.fase === 'cocci') { suono.suona('vaso_rotto', { volume: 0.4 + 0.5 * vicino(e.x, e.y), pan: lato(e.x) }); suono.faiSpazio(0.7, 0.4); effetti.scossa(0.3); effetti.fumo(e.x, e.y, 6); return; }
+    if (e.faccenda !== 'telefono') suono.suona('richiesta', { tono: -4 });
+  },
+  spintarella(e) { suono.suona('spinta', { volume: 0.25 + 0.6 * vicino(e.x, e.y), varia: 1.5, pan: lato(e.x) }); effetti.polvere(e.x, e.y - 6); },
+  vasoCade(e) { suono.suona('passaggio', { volume: 0.3 * vicino(e.x, e.y), tono: 7, pan: lato(e.x) }); },
+  vasoSalvo(e) { suono.suona('oggetto'); effetti.luccichio(e.x, e.y - 18, '#8cc4f0', 14, 90); },
+  hurp(e) { const v = vicino(e.x, e.y); suono.suona('hurp', { volume: 0.35 + 0.6 * v, pan: lato(e.x) }); disegno.fumetti.di('gatto', 'Hurp... hurp...', 1.6); },
+  folata(e) { suono.suona('folata', { volume: 0.2 + 0.6 * vicino(e.x, e.y), varia: 2, pan: lato(e.x) }); effetti.polvere(e.x, e.y); },
+  pallaPresa(e) { suono.suona('puf', { volume: 0.7, tono: 5 }); effetti.fumo(e.x, e.y - 8, 9); },
+  squillo(e) { const v = vicino(e.x, e.y); suono.suona('squillo', { volume: 0.2 + 0.6 * v, pan: lato(e.x) }); },
+  centrifuga(e) { suono.suona('centrifuga', { volume: 0.12 + 0.6 * vicino(e.x, e.y), pan: lato(e.x) }); if (vicino(e.x, e.y) > 0.4) effetti.goccia(e.x + (Math.random() - 0.5) * 22, e.y - 14); },
+  russa(e) { suono.suona('russa', { volume: 0.15 + 0.5 * vicino(e.x, e.y), pan: lato(e.x) }); },
+  coperta(e) { suono.suona('fusa', { volume: 0.5 }); effetti.cuori(e.x, e.y - 12, 8); schermo.festa('Dorme come un ghiro', 'Per un po\' non chiede niente'); },
+  faccendaFatta(e) {
+    suono.suona('esaudita', { tono: 2 });
+    suono.faiSpazio(0.5, 0.55);
+    if (e.faccenda === 'buio') { suono.suona('interruttore'); suono.suona('stanza', { dopo: 0.1 }); effetti.lampeggia('#ffe9b0', 0.35); }
+    if (e.faccenda === 'lavatrice') suono.suona('folata', { volume: 0.4, dopo: 0.2 });
+    effetti.luccichio(e.x, e.y - 8, '#6ff0d8', 12, 90);
+    effetti.numero(e.x, e.y - 26, `+${e.valore}`, '#8ff5e0', 1.3);
+    navigator.vibrate?.([15, 40, 15]);
+  },
+  faccendaPersa() { suono.suona('luna', { volume: 0.4, tono: 7 }); effetti.scossa(0.2); },
+  potere(e) {
+    suono.suona(e.potere === 'caffe' ? 'sorso' : 'tocco');
+    suono.suona('esaudita', { tono: e.potere === 'caffe' ? 5 : -5, dopo: 0.25, volume: 0.6 });
+    effetti.luccichio(e.x, e.y, e.potere === 'caffe' ? '#ffb45e' : '#8fdcff', 14, 90);
+    effetti.numero(e.x, e.y - 22, e.potere === 'caffe' ? 'Caffè!' : 'Pantofole!', e.potere === 'caffe' ? '#ffcf8a' : '#9fe2ff', 1.3);
+  },
+  potereFinito() { suono.suona('tocco', { tono: -7 }); },
+  agitazione() { suono.suona('sospetta', { tono: 3 }); schermo.festa('Ultimo sforzo!', 'La casa non dorme più'); effetti.scossa(0.3); },
+  missione(e) {
+    suono.suona('missione', { dopo: 0.2 });
+    suono.faiSpazio(1.2, 0.4);
+    schermo.festa('Missione riuscita!', `+${e.valore}`);
+    effetti.luccichio(partita.ale.x, partita.ale.y - 28, '#6ff0d8', 20, 140);
+  },
   bolla(e) { disegno.fumetti.di(e.chi, e.testo, e.durata); },
   consiglio(e) { schermo.consiglia(e.nome, e.nome === 'primaBagno'); },
   fine() { fineNotte(); },
@@ -316,7 +376,7 @@ function giocaPasso(dt) {
   if (stato !== 'gioco') return;
   if (partita.tempo > 1.6 && !comandi.mosso) schermo.consiglia('muovi');
   if (partita.affanno > 0.3 && Math.random() < dt * partita.affanno * 2.6) effetti.goccia(partita.ale.x + (Math.random() - 0.5) * 14, partita.ale.y - 46);
-  const allarme = Math.max(partita.eli.modo === 'arriva' || partita.eli.modo === 'sospetta' ? 1 : partita.eli.modo === 'cerca' ? 0.55 : 0, partita.affanno > 0.75 ? 0.8 : 0, partita.resto < 25 ? 1 : 0);
+  const allarme = Math.max(partita.eli.modo === 'arriva' || partita.eli.modo === 'sospetta' ? 1 : partita.eli.modo === 'cerca' ? 0.55 : 0, partita.affanno > 0.75 ? 0.8 : 0, partita.resto < 25 ? 1 : 0, partita.agitata ? 0.5 : 0);
   if (giocaPasso.allarme !== allarme) { giocaPasso.allarme = allarme; suono.tensione(allarme); }
   battito -= dt;
   if (battito <= 0 && (partita.affanno > 0.72 || partita.resto < 15)) { battito = 1.05 - partita.affanno * 0.35; suono.suona('cuore', { volume: 0.8 }); }
@@ -410,19 +470,20 @@ function collega() {
 
 async function avvia() {
   suono.muto = salvato.muto;
+  const quanti = Object.keys(FILE).length + suono.quanti;
   let fatti = 0;
-  const avanza = () => { fatti += 1; const b = document.querySelector('.carica i'); if (b) b.style.transform = `scaleX(${Math.min(1, fatti / 51)})`; };
+  const avanza = () => { fatti += 1; const b = document.querySelector('.carica i'); if (b) b.style.transform = `scaleX(${Math.min(1, fatti / quanti)})`; };
   pagina('<h1>Non ero calcolato!..<span>Bei tempi!</span></h1><div class="carica"><i></i></div><p>Accendo le luci...</p>');
   try {
     const [img] = await Promise.all([carica(avanza), suono.scarica(avanza), document.fonts.load('700 20px Fredoka')]);
     img.crocca = creaCrocca();
     disegno = new Disegno($('scena'), img);
     disegno.margini = { alto: 150, basso: 110 };
-    schermo = new Schermo(img);
+    schermo = new Schermo(img, disegno.faccende.icone);
     collega();
     titolo();
     requestAnimationFrame(ciclo);
-    if (location.hash === '#prova') window.prova = { get partita() { return partita; }, get stato() { return stato; }, get disegno() { return disegno; }, suono, effetti, inizia, salvato, fluidita: controllaFluidita };
+    if (location.hash === '#prova') window.prova = { get partita() { return partita; }, get stato() { return stato; }, get disegno() { return disegno; }, get viaggio() { return viaggio; }, suono, effetti, inizia, salvato, fluidita: controllaFluidita };
   } catch (errore) {
     pagina(`<h2>Non riesco a partire</h2><p>Controlla la connessione e riprova.</p><button class="grande" onclick="location.reload()">Riprova</button>`);
     throw errore;
